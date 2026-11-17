@@ -290,6 +290,11 @@ async function migrate() {
         console.log('   ✅ Đã thêm cột phieu_xuat.bien_ban_id');
     } catch (e) {}
 
+    try {
+        await db.execute("ALTER TABLE phieu_xuat ADD COLUMN ngoai_du_tru INTEGER DEFAULT 0");
+        console.log('   ✅ Đã thêm cột phieu_xuat.ngoai_du_tru');
+    } catch (e) {}
+
     console.log('✅ Đang kiểm tra admin...');
     const adminExists = await db.execute("SELECT id FROM users WHERE username = 'admin'");
     if (adminExists.rows.length === 0) {

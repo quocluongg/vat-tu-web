@@ -756,15 +756,51 @@ export default function PhieuXuatPublicPage() {
                     )}
 
                     {/* No proposal yet */}
-                    {!dataLoading && deXuats.length === 0 && (
-                        <div className="tx-empty">
-                            <Inbox size={40} />
-                            <h3>Chưa có đề xuất vật tư</h3>
-                            <p>Bạn cần nộp đề xuất dự trù trước khi tạo phiếu xuất.</p>
-                            <Link href="/de-xuat" className="btn btn-primary" style={{ marginTop: 14 }}>
-                                <Plus size={16} /> Tạo đề xuất
-                            </Link>
-                        </div>
+                    {!dataLoading && deXuats.length === 0 && mode === 'view' && (
+                        <>
+                            {phieuXuats.length > 0 && (
+                                <div style={{ marginBottom: 16 }}>
+                                    <div className="tx-section">
+                                        <h2><FileOutput size={17} /> Phiếu xuất bổ sung của bạn ({phieuXuats.length})</h2>
+                                    </div>
+                                    {phieuXuats.map(px => {
+                                        const canPrint = px.trang_thai === 'da_ky' || px.trang_thai === 'da_xuat';
+                                        const st = statusLabels[px.trang_thai] || {};
+                                        return (
+                                            <div key={px.id} className="tx-slip">
+                                                <div className="tx-slip-top">
+                                                    <span className="tx-slip-code">PX-{String(px.id).padStart(4, '0')}</span>
+                                                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                                                        {Boolean(px.ngoai_du_tru) && <span className="badge badge-warning">Ngoài dự trù</span>}
+                                                        <span className={`badge ${st.badge}`}>{st.label}</span>
+                                                    </div>
+                                                </div>
+                                                <div className="tx-slip-title">{px.ten_mon}{px.ten_lop ? ` · ${px.ten_lop}` : ''}</div>
+                                                <div className="tx-slip-meta">
+                                                    <span><Package size={13} /> {px.so_vat_tu} vật tư · {px.tong_so_luong} đơn vị</span>
+                                                    <span><Clock size={13} /> {new Date(px.ngay_tao).toLocaleDateString('vi-VN')}</span>
+                                                </div>
+                                                <div className="tx-slip-actions">
+                                                    <button
+                                                        className={`btn ${canPrint ? 'btn-primary' : 'btn-secondary'}`}
+                                                        onClick={() => generatePDF(px)}
+                                                        disabled={!canPrint}
+                                                    >
+                                                        <Download size={16} />
+                                                        {canPrint ? 'Tải phiếu in' : (px.trang_thai === 'tu_choi' ? 'Bị từ chối' : 'Chờ kho duyệt')}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            <div className="tx-empty">
+                                <Inbox size={40} />
+                                <h3>Chưa có đề xuất vật tư</h3>
+                                <p>Bạn chưa có dự trù cho kỳ này. Nếu cần xuất vật tư phát sinh để giảng dạy, vui lòng liên hệ quản trị viên (Kho) để được tạo phiếu xuất bổ sung.</p>
+                            </div>
+                        </>
                     )}
 
                     {/* Loading data */}
@@ -825,6 +861,9 @@ export default function PhieuXuatPublicPage() {
                                                         <div className="tx-slip-top">
                                                             <span className="tx-slip-code">PX-{String(px.id).padStart(4, '0')}</span>
                                                             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                                                                {Boolean(px.ngoai_du_tru) && (
+                                                                    <span className="badge badge-warning">Ngoài dự trù</span>
+                                                                )}
                                                                 {isSuaChe && (
                                                                     <span className="badge badge-danger" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                                                                         <Wrench size={12} /> Sửa chữa

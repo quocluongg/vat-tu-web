@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '@/lib/auth';
 import getDb from '@/lib/db';
 
 // The Final Hybrid Distribution Engine
@@ -109,6 +111,7 @@ export async function GET(request) {
                     JOIN phieu_xuat px ON pxct.phieu_xuat_id = px.id
                     WHERE px.giao_vien_id = ? AND px.ki_id = ? AND px.mon_hoc_id = ? 
                       AND px.trang_thai != 'tu_choi'
+                      AND COALESCE(px.ngoai_du_tru, 0) = 0
                     GROUP BY pxct.vat_tu_id
                 `,
                 args: [parseInt(giao_vien_id), parseInt(ki_id), parseInt(mon_hoc_id)]
@@ -122,6 +125,7 @@ export async function GET(request) {
                     JOIN phieu_xuat px ON pxct.phieu_xuat_id = px.id
                     WHERE px.giao_vien_id = ? AND px.ki_id = ?
                       AND px.trang_thai != 'tu_choi'
+                      AND COALESCE(px.ngoai_du_tru, 0) = 0
                     GROUP BY pxct.vat_tu_id
                 `,
                 args: [parseInt(giao_vien_id), parseInt(ki_id)]
@@ -274,7 +278,17 @@ export async function GET(request) {
 export async function POST(request) {
     try {
         const db = getDb();
-        const { giao_vien_id, ki_id, mon_hoc_id, lop_id, chi_tiet, bien_ban_id } = await request.json();
+        const { giao_vien_id, ki_id, mon_hoc_id, lop_id, chi_tiet, bien_ban_id, ngoai_du_tru, ghi_chu } = await request.json();
+        const isNgoaiDuTru = Boolean(ngoai_du_tru);
+
+        if (isNgoaiDuTru) {
+            const session = await getServerSession(authOptions);
+            if (!session?.user) {
+                return NextResponse.json({
+                    error: 'Chỉ quản trị viên (Admin) mới được phép tạo phiếu xuất ngoài dự trù'
+                }, { status: 403 });
+            }
+        }
 
         // Input validation
         if (!giao_vien_id || !ki_id || !mon_hoc_id) {
@@ -447,6 +461,7 @@ export async function POST(request) {
                 JOIN phieu_xuat px ON pxct.phieu_xuat_id = px.id
                 WHERE px.giao_vien_id = ? AND px.ki_id = ? AND px.mon_hoc_id = ? 
                   AND px.trang_thai != 'tu_choi'
+                  AND COALESCE(px.ngoai_du_tru, 0) = 0
                 GROUP BY pxct.vat_tu_id
             `,
                 args: [giao_vien_id, ki_id, mon_hoc_id]
@@ -464,6 +479,7 @@ export async function POST(request) {
                 JOIN phieu_xuat px ON pxct.phieu_xuat_id = px.id
                 WHERE px.giao_vien_id = ? AND px.ki_id = ? 
                   AND px.trang_thai != 'tu_choi'
+                  AND COALESCE(px.ngoai_du_tru, 0) = 0
                 GROUP BY pxct.vat_tu_id
             `,
                 args: [giao_vien_id, ki_id]
@@ -532,14 +548,25 @@ export async function POST(request) {
                 });
             });
 
-            // Validate quantities don't exceed proportional limits
+            // Validate quantities don't exceed proportional limits (or free stock if ngoai_du_tru)
             for (let i = 0; i < tieuHaoItems.length; i++) {
                 const ct = tieuHaoItems[i];
+                const gStats = globalStatsMap[ct.vat_tu_id] || { total_supply: 0, total_proposed: 0, so_luong_free: 0 };
+
+                if (isNgoaiDuTru) {
+                    const freeStock = gStats.so_luong_free || 0;
+                    if (ct.so_luong > freeStock) {
+                        const vtInfo = materialValidations.find(v => v.vat_tu_id === ct.vat_tu_id);
+                        return NextResponse.json({
+                            error: `⚠️ Vật tư "${vtInfo?.ten_vat_tu}" vượt số lượng vật lý khả dụng trong kho (${freeStock}).`
+                        }, { status: 400 });
+                    }
+                    continue;
+                }
+
                 const proposedQty = proposalMap[ct.vat_tu_id] || 0;
-                const alreadyExported = exportedMap[ct.vat_tu_id] || 0;
 
                 // Calculate practical limit using fair waterfill distribution
-                const gStats = globalStatsMap[ct.vat_tu_id] || { total_supply: proposedQty, total_proposed: proposedQty, so_luong_free: 0 };
                 const materialDemands = demandsByMaterial[ct.vat_tu_id] || [];
 
                 // Compute entire table for this material
@@ -596,8 +623,8 @@ export async function POST(request) {
         const created = [];
         const createPhieu = async (items, bienBanId) => {
             const insertResult = await db.execute({
-                sql: "INSERT INTO phieu_xuat (giao_vien_id, ki_id, mon_hoc_id, lop_id, bien_ban_id) VALUES (?, ?, ?, ?, ?)",
-                args: [giao_vien_id, ki_id, mon_hoc_id, lop_id || null, bienBanId || null]
+                sql: "INSERT INTO phieu_xuat (giao_vien_id, ki_id, mon_hoc_id, lop_id, bien_ban_id, ngoai_du_tru, ghi_chu) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                args: [giao_vien_id, ki_id, mon_hoc_id, lop_id || null, bienBanId || null, isNgoaiDuTru ? 1 : 0, ghi_chu || null]
             });
             let pxId = insertResult.lastInsertRowid !== undefined ? Number(insertResult.lastInsertRowid) : null;
             if (!pxId) {

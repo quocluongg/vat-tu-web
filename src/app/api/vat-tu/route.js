@@ -23,7 +23,13 @@ export async function GET(request) {
                    COALESCE(SUM(
                        CASE WHEN dx.trang_thai IN ('da_nop', 'duyet', 'dang_lam') 
                        THEN dxct.so_luong ELSE 0 END
-                   ), 0) as dang_de_xuat
+                   ), 0) as dang_de_xuat,
+                   COALESCE((
+                       SELECT SUM(pxct.so_luong)
+                       FROM phieu_xuat_chi_tiet pxct
+                       JOIN phieu_xuat px ON pxct.phieu_xuat_id = px.id
+                       WHERE pxct.vat_tu_id = vt.id AND px.trang_thai IN ('cho_duyet', 'da_ky')
+                   ), 0) as dang_cho_xuat
             FROM vat_tu vt
             LEFT JOIN de_xuat_chi_tiet dxct ON vt.id = dxct.vat_tu_id
             LEFT JOIN de_xuat dx ON dxct.de_xuat_id = dx.id
