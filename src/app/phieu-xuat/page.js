@@ -255,22 +255,24 @@ export default function PhieuXuatPublicPage() {
 
     const handlePrintBienBan = async (bbId) => {
         if (!bbId) return;
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            setToast({ type: 'error', message: 'Vui lòng cho phép popup để in biên bản' });
+            return;
+        }
+        printWindow.document.write('<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>Đang tải...</title></head><body style="font-family:sans-serif;padding:24px;">Đang tải trang in biên bản...</body></html>');
+        printWindow.document.close();
         setPrintingBB(true);
         try {
             const res = await fetch(`/api/bien-ban?id=${bbId}`);
             const bb = await res.json();
             if (bb.error) {
+                printWindow.close();
                 setToast({ type: 'error', message: bb.error });
                 setPrintingBB(false);
                 return;
             }
             const html = buildBienBanHTML(bb);
-            const printWindow = window.open('', '_blank');
-            if (!printWindow) {
-                setToast({ type: 'error', message: 'Vui lòng cho phép popup để in biên bản' });
-                setPrintingBB(false);
-                return;
-            }
             printWindow.document.open();
             printWindow.document.write(html);
             printWindow.document.close();
@@ -283,6 +285,7 @@ export default function PhieuXuatPublicPage() {
                 }
             }, 300);
         } catch {
+            try { printWindow.close(); } catch { }
             setToast({ type: 'error', message: 'Không thể tải biên bản để in' });
         }
         setPrintingBB(false);
@@ -290,21 +293,23 @@ export default function PhieuXuatPublicPage() {
 
     const handlePrintPhieuXuatSuaChua = async (bbId) => {
         if (!bbId) return;
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            setToast({ type: 'error', message: 'Vui lòng cho phép popup để in phiếu xuất' });
+            return;
+        }
+        printWindow.document.write('<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>Đang tải...</title></head><body style="font-family:sans-serif;padding:24px;">Đang tải trang in phiếu xuất...</body></html>');
+        printWindow.document.close();
         setPrintingPX(true);
         try {
             const bb = await fetch(`/api/bien-ban?id=${bbId}`).then(r => r.json());
             if (bb.error) {
+                printWindow.close();
                 setToast({ type: 'error', message: bb.error });
                 setPrintingPX(false);
                 return;
             }
             const html = buildPhieuXuatSuaChuaHTML(bb);
-            const printWindow = window.open('', '_blank');
-            if (!printWindow) {
-                setToast({ type: 'error', message: 'Vui lòng cho phép popup để in phiếu xuất' });
-                setPrintingPX(false);
-                return;
-            }
             printWindow.document.open();
             printWindow.document.write(html);
             printWindow.document.close();
@@ -317,6 +322,7 @@ export default function PhieuXuatPublicPage() {
                 }
             }, 300);
         } catch {
+            try { printWindow.close(); } catch { }
             setToast({ type: 'error', message: 'Không thể tải phiếu xuất sửa chữa để in' });
         }
         setPrintingPX(false);
@@ -510,27 +516,38 @@ export default function PhieuXuatPublicPage() {
     };
 
     const generatePDF = async (px) => {
-        const res = await fetch(`/api/phieu-xuat?id=${px.id}`);
-        const data = await res.json();
-
-        const html = getPrintHTML(data);
-
         const printWindow = window.open('', '_blank');
         if (!printWindow) {
             setToast({ type: 'error', message: 'Vui lòng cho phép popup để in phiếu' });
             return;
         }
-        printWindow.document.open();
-        printWindow.document.write(html);
+        printWindow.document.write('<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>Đang tải...</title></head><body style="font-family:sans-serif;padding:24px;">Đang tải trang in phiếu xuất...</body></html>');
         printWindow.document.close();
-        printWindow.focus();
-        setTimeout(() => {
-            try {
-                printWindow.print();
-            } catch {
-                // Ignore print error
+        try {
+            const res = await fetch(`/api/phieu-xuat?id=${px.id}`);
+            const data = await res.json();
+            if (data.error) {
+                printWindow.close();
+                setToast({ type: 'error', message: data.error });
+                return;
             }
-        }, 300);
+
+            const html = getPrintHTML(data);
+            printWindow.document.open();
+            printWindow.document.write(html);
+            printWindow.document.close();
+            printWindow.focus();
+            setTimeout(() => {
+                try {
+                    printWindow.print();
+                } catch {
+                    // Ignore print error
+                }
+            }, 300);
+        } catch {
+            try { printWindow.close(); } catch { }
+            setToast({ type: 'error', message: 'Không thể tải phiếu xuất để in' });
+        }
     };
 
     const statusLabels = {

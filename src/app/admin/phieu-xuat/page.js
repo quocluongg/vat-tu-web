@@ -312,15 +312,37 @@ function PhieuXuatAdminPage() {
     };
 
     const generatePDF = async (pxId) => {
-        const res = await fetch(`/api/phieu-xuat?id=${pxId}`);
-        const data = await res.json();
-        const html = getPrintHTML(data);
         const printWindow = window.open('', '_blank');
-        printWindow.document.write(html);
+        if (!printWindow) {
+            addToast('Vui lòng cho phép popup để in phiếu', 'error');
+            return;
+        }
+        printWindow.document.write('<!DOCTYPE html><html lang="vi"><head><meta charset="UTF-8"><title>Đang tải...</title></head><body style="font-family:sans-serif;padding:24px;">Đang tải trang in phiếu xuất...</body></html>');
         printWindow.document.close();
-        printWindow.onload = () => {
-            printWindow.print();
-        };
+        try {
+            const res = await fetch(`/api/phieu-xuat?id=${pxId}`);
+            const data = await res.json();
+            if (data.error) {
+                printWindow.close();
+                addToast(data.error, 'error');
+                return;
+            }
+            const html = getPrintHTML(data);
+            printWindow.document.open();
+            printWindow.document.write(html);
+            printWindow.document.close();
+            printWindow.focus();
+            setTimeout(() => {
+                try {
+                    printWindow.print();
+                } catch {
+                    // Ignore print error
+                }
+            }, 300);
+        } catch {
+            try { printWindow.close(); } catch { }
+            addToast('Không thể tải phiếu xuất để in', 'error');
+        }
     };
 
     const openExtraModal = async () => {
