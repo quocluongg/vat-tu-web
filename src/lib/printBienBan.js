@@ -488,13 +488,10 @@ export function buildPhieuXuatSuaChuaHTML(bb) {
 
             <table style="width: 100%; border-collapse: collapse; text-align: center;">
                 <tr>
-                    <td style="width: 33.33%; padding: 10px; height: 120px; vertical-align: top; border: none;">
-                        <p style="font-weight: bold;">Hiệu trưởng</p>
-                    </td>
-                    <td style="width: 33.33%; padding: 10px; height: 120px; vertical-align: top; border: none;">
+                    <td style="width: 50%; padding: 10px; height: 120px; vertical-align: top; border: none;">
                         <p style="font-weight: bold;">Trưởng khoa</p>
                     </td>
-                    <td style="width: 33.33%; padding: 10px; height: 120px; vertical-align: top; position: relative; border: none;">
+                    <td style="width: 50%; padding: 10px; height: 120px; vertical-align: top; position: relative; border: none;">
                         <p style="font-weight: bold;">Người đề nghị</p>
                         <p style="position: absolute; bottom: 10px; left: 0; right: 0; font-weight: bold;">${escInline(tenGV)}</p>
                     </td>
